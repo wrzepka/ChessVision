@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 
 # --- ścieżki ---
-VIDEO_PATH = Path(__file__).resolve().parents[2] / "data/raw_videos/chess.mp4"
+VIDEO_PATH = Path(__file__).resolve().parents[2] / "data/raw_videos/game1+1_full_size.mp4"
 
 # --- wstępne przetwarzanie ---
 BLUR_KERNEL = (5, 5)
@@ -128,7 +128,7 @@ def main():
             break
         if mask is None:
             mask = make_roi_mask(frame.shape)
-        cv2.imshow(WINDOW_NAME, process_frame(frame, mask) if frame_between_mask%5==0 else frame)
+        cv2.imshow(WINDOW_NAME, process_frame(frame, mask))
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
     cap.release()
