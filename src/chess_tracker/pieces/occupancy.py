@@ -49,7 +49,7 @@ def calibrate_occupancy_threshold(
     expected_board: np.ndarray | None = None,
     margin_ratio: float = 0.18,
     vertical_shift_ratio: float = 0.0,
-    fallback_thresh: float = 100.0,
+    fallback_thresh: float = 0.15,
 ) -> float:
     """
     #TODO: OUTDATED DOCS
