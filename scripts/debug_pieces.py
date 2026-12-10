@@ -1,5 +1,5 @@
 """
-TESING FILE FOR CHECKING /pieces logic.
+TESTING FILE FOR CHECKING /pieces logic.
 """
 
 from pathlib import Path
@@ -20,8 +20,9 @@ from chess_tracker.pieces.classifier import (
     compute_piece_brightness,
 )
 from chess_tracker.pieces.occupancy import (
+    CellColor,
     calibrate_occupancy_threshold,
-    compute_occupancy_ratio,
+    compute_cell_distance,
     detect_occupancy,
 )
 
@@ -30,6 +31,10 @@ BOARD_BOX_RATIOS = (0.2, 0.88, 0.28, 0.79)
 ROTATE_CODE: int | None = None
 SAVE_DEBUG_IMAGE = True
 DEBUG_OUTPUT_PATH = Path(__file__).resolve().parent / "debug_pieces_grid.png"
+
+MARGIN_RATIO = 0.20
+VERTICAL_SHIFT_RATIO = 0.0
+CENTER_RATIO = 0.8
 
 
 def load_single_frame(path: Path) -> np.ndarray:
@@ -58,19 +63,19 @@ def crop_board_box(image: np.ndarray, ratios: tuple[float, float, float, float])
 
 def format_stats(label: str, values: list[float]) -> str:
     if not values:
-        return f"  {label:10s}: brak próbek"
+        return f"  {label:16s}: brak próbek"
     arr = np.array(values, dtype=np.float64)
     return (
-        f"  {label:10s} | n={len(arr):2d} | "
-        f"min={arr.min():.4f} | med={np.median(arr):.4f} | max={arr.max():.4f}"
+        f"  {label:16s} | n={len(arr):2d} | "
+        f"min={arr.min():6.2f} | med={np.median(arr):6.2f} | max={arr.max():6.2f}"
     )
 
 
 def render_debug_grid(
         board: np.ndarray,
         pred: np.ndarray,
-        margin_ratio: float = 0.18,
-        vertical_shift_ratio: float = 0.0,
+        margin_ratio: float = MARGIN_RATIO,
+        vertical_shift_ratio: float = VERTICAL_SHIFT_RATIO,
 ) -> np.ndarray:
     vis = board.copy()
     h, w = vis.shape[:2]
@@ -115,47 +120,75 @@ def main() -> None:
 
     expected = standard_initial_board()
 
-    empty_occ: list[float] = []
-    occupied_occ: list[float] = []
+    thresholds = {
+        "occupancy": calibrate_occupancy_threshold(
+            board_crop,
+            expected_board=expected,
+            margin_ratio=MARGIN_RATIO,
+            vertical_shift_ratio=VERTICAL_SHIFT_RATIO,
+            center_ratio=CENTER_RATIO,
+        ),
+        "color": calibrate_color_threshold(board_crop, expected_board=expected),
+    }
+
+    occupancy_dict = thresholds["occupancy"]
+    threshold_map = occupancy_dict["thresholds"]
+    empty_reference = occupancy_dict["empty_reference"]
+
+    empty_dists: dict[CellColor, list[float]] = {color: [] for color in CellColor}
+    occupied_dists: dict[CellColor, list[float]] = {color: [] for color in CellColor}
     white_bright: list[float] = []
     black_bright: list[float] = []
 
     for r in range(BOARD_SIZE):
         for c in range(BOARD_SIZE):
-            cell = extract_cell_crop(board_crop, r, c)
-            occ = compute_occupancy_ratio(cell)
+            cell = extract_cell_crop(
+                board_crop,
+                r,
+                c,
+                margin_ratio=MARGIN_RATIO,
+                vertical_shift_ratio=VERTICAL_SHIFT_RATIO,
+            )
+            cell_color = CellColor.get_color_based_on_cell(r, c)
+            dist = compute_cell_distance(cell, empty_reference[cell_color], center_ratio=CENTER_RATIO)
             bright = compute_piece_brightness(cell)
 
             if expected[r, c] == CellState.EMPTY:
-                empty_occ.append(occ)
+                empty_dists[cell_color].append(dist)
             else:
-                occupied_occ.append(occ)
+                occupied_dists[cell_color].append(dist)
 
             if expected[r, c] == CellState.WHITE:
                 white_bright.append(bright)
             elif expected[r, c] == CellState.BLACK:
                 black_bright.append(bright)
 
-    print("=== OCCUPANCY RATIO ===")
-    print(format_stats("EMPTY", empty_occ))
-    print(format_stats("OCCUPIED", occupied_occ))
+    print("=== OCCUPANCY DISTANCE (Lab) ===")
+    for color in CellColor:
+        print(format_stats(f"{color.name} EMPTY", empty_dists[color]))
+        print(format_stats(f"{color.name} OCCUPIED", occupied_dists[color]))
 
     print("\n=== BRIGHTNESS (L\\Lab) ===")
     print(format_stats("WHITE", white_bright))
     print(format_stats("BLACK", black_bright))
 
-    thresholds = {
-        "occupancy": calibrate_occupancy_threshold(board_crop, expected_board=expected),
-        "color": calibrate_color_threshold(board_crop, expected_board=expected),
-    }
-    print("\nCalibrated thresholds:", thresholds)
+    print("\n=== CALIBRATED THRESHOLDS ===")
+    print(f"  LIGHT thresh={threshold_map[0, 0]:.2f} | empty_ref={np.round(empty_reference[CellColor.LIGHT], 1)}")
+    print(f"  DARK  thresh={threshold_map[0, 1]:.2f} | empty_ref={np.round(empty_reference[CellColor.DARK], 1)}")
+    print(f"  COLOR thresh={thresholds['color']:.2f}")
 
-    occ_map = detect_occupancy(board_crop, thresholds)
+    occ_map = detect_occupancy(
+        board_crop,
+        thresholds,
+        margin_ratio=MARGIN_RATIO,
+        vertical_shift_ratio=VERTICAL_SHIFT_RATIO,
+        center_ratio=CENTER_RATIO,
+    )
     color_map = classify_whole_board(board_crop, thresholds)
     pred = build_board_state(occ_map, color_map)
 
     counts = {state.name: int(np.sum(pred == state)) for state in CellState}
-    print("Predicted cell counts:", counts)
+    print("\nPredicted cell counts:", counts)
 
     mismatches = [
         (r, c, expected[r, c].name, pred[r, c].name)
