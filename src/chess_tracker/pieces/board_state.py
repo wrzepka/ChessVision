@@ -1,16 +1,6 @@
-from enum import Enum
-
 import numpy as np
 
-BOARD_SIZE = 8
-
-class CellState(Enum):
-    """
-    Represents the state of a cell in a chess board
-    """
-    EMPTY = 0
-    WHITE = 1
-    BLACK = 2
+from chess_tracker.pieces.const import BOARD_SIZE, CellState, DEFAULT_MARGIN_RATIO, DEFAULT_VERTICAL_SHIFT_RATIO
 
 
 # TODO: build up initial board based on piece colors!
@@ -35,8 +25,8 @@ def extract_cell_crop(
         board: np.ndarray,
         row: int,
         col: int,
-        margin_ratio: float = 0.18,
-        vertical_shift_ratio: float = 0.0,
+        margin_ratio: float = DEFAULT_MARGIN_RATIO,
+        vertical_shift_ratio: float = DEFAULT_VERTICAL_SHIFT_RATIO,
 ) -> np.ndarray:
     """
     Extracts cell crop from the chess board array.
@@ -68,9 +58,10 @@ def extract_cell_crop(
 
     return board[y0:y1, x0:x1]
 
+
 def build_board_state(
-    occupancy_map: np.ndarray,
-    color_map: np.ndarray
+        occupancy_map: np.ndarray,
+        color_map: np.ndarray
 ) -> np.ndarray:
     """
     Combines occupancy map and color map into final BOARD_SIZE x BOARD_SIZE ndarray with CellState values.

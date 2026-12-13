@@ -18,10 +18,9 @@ from chess_tracker.moves.translator import (
     square_to_matrix_coords,
 )
 from chess_tracker.pieces.board_state import (
-    BOARD_SIZE,
-    CellState,
     standard_initial_board,
 )
+from chess_tracker.pieces.const import BOARD_SIZE, CellState
 
 
 class TestCoordinateMapping:

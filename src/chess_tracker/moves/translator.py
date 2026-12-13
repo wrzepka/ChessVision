@@ -9,7 +9,7 @@ import logging
 import chess
 import numpy as np
 
-from chess_tracker.pieces.board_state import BOARD_SIZE, CellState
+from chess_tracker.pieces.const import BOARD_SIZE, CellState
 
 logger = logging.getLogger(__name__)
 

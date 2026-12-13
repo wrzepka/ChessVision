@@ -8,19 +8,17 @@ import cv2
 import numpy as np
 
 from chess_tracker.pieces.board_state import (
-    BOARD_SIZE,
-    CellState,
     build_board_state,
     extract_cell_crop,
     standard_initial_board,
 )
+from chess_tracker.pieces.const import BOARD_SIZE, CellState, CellColor
 from chess_tracker.pieces.classifier import (
     calibrate_color_threshold,
     classify_whole_board,
     compute_piece_brightness,
 )
 from chess_tracker.pieces.occupancy import (
-    CellColor,
     calibrate_occupancy_threshold,
     compute_cell_distance,
     detect_occupancy,
