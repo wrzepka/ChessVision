@@ -1,35 +1,15 @@
-from enum import Enum
 from warnings import deprecated
 
 import cv2
 import numpy as np
 
 from chess_tracker.pieces.board_state import (
-    CellState,
     extract_cell_crop,
     standard_initial_board,
 )
-
-BOARD_SIZE = 8
-
-
-class CellColor(Enum):
-    """Represents color of the cell."""
-    LIGHT = 0
-    DARK = 1
-
-    @classmethod
-    def get_color_based_on_cell(cls, row: int, col: int) -> "CellColor":
-        """Gets CellColor value based on localization of the cell.
-
-        Arguments:
-            row: row of the cell.
-            col: column of the cell.
-
-        Returns:
-            CellColor value.
-        """
-        return cls.LIGHT if (row + col) % 2 == 0 else cls.DARK
+from chess_tracker.pieces.const import CellState, CellColor, BOARD_SIZE, DEFAULT_CENTER_RATIO, \
+    DEFAULT_VERTICAL_SHIFT_RATIO, DEFAULT_MARGIN_RATIO, EMPTY_HIGH_PERCENTILE, OCCUPANCY_LOW_PERCENTILE, \
+    DEFAULT_OCC_FALLBACK_THRESHOLD, DEFAULT_OCC_DISTANCE_PERCENTILE
 
 
 @deprecated("CANNY + 'Lab' combination is not currently used")
@@ -65,7 +45,7 @@ def compute_occupancy_ratio(
     return edges_ratio + l_std * 0.5
 
 
-def compute_cell_lab(cell_crop: np.ndarray, center_ratio: float = 0.5) -> np.ndarray:
+def compute_cell_lab(cell_crop: np.ndarray, center_ratio: float = DEFAULT_CENTER_RATIO) -> np.ndarray:
     """Computes the median `[L, a, b]` vector from the center of the cell.
 
     Arguments:
@@ -86,8 +66,8 @@ def compute_cell_lab(cell_crop: np.ndarray, center_ratio: float = 0.5) -> np.nda
 def compute_cell_distance(
         cell_crop: np.ndarray,
         reference_lab: np.ndarray,
-        center_ratio: float = 0.8,
-        percentile: float = 80.0,
+        center_ratio: float = DEFAULT_CENTER_RATIO,
+        percentile: float = DEFAULT_OCC_DISTANCE_PERCENTILE,
 ) -> float:
     """Computes the N-th percentile of per-pixel `[L, a, b]` distances from an empty-cell reference.
 
@@ -112,7 +92,7 @@ def compute_cell_distance(
 def compute_empty_references(
         crops: dict[tuple[int, int], np.ndarray],
         expected_board: np.ndarray,
-        center_ratio: float = 0.8,
+        center_ratio: float = DEFAULT_CENTER_RATIO,
 ) -> dict[CellColor, np.ndarray]:
     """Computes reference `[L, a, b]` color vectors for empty light and dark board cells.
 
@@ -145,10 +125,10 @@ def compute_empty_references(
 def calibrate_occupancy_threshold(
         board: np.ndarray,
         expected_board: np.ndarray | None = None,
-        margin_ratio: float = 0.20,
-        vertical_shift_ratio: float = 0.0,
-        center_ratio: float = 0.8,
-        fallback_thresh: float = 0.15,
+        margin_ratio: float = DEFAULT_MARGIN_RATIO,
+        vertical_shift_ratio: float = DEFAULT_VERTICAL_SHIFT_RATIO,
+        center_ratio: float = DEFAULT_CENTER_RATIO,
+        fallback_thresh: float = DEFAULT_OCC_FALLBACK_THRESHOLD,
 ) -> dict[str, object]:
     """Calibrates per-cell `[L, a, b]` occupancy thresholds from a board image with a known state.
 
@@ -205,8 +185,8 @@ def calibrate_occupancy_threshold(
 
     for color in CellColor:
         if empty_scores[color] and occupancy_scores[color]:
-            empty_percentile = float(np.percentile(empty_scores[color], 95))
-            occupancy_low = float(np.percentile(occupancy_scores[color], 10))
+            empty_percentile = float(np.percentile(empty_scores[color], EMPTY_HIGH_PERCENTILE))
+            occupancy_low = float(np.percentile(occupancy_scores[color], OCCUPANCY_LOW_PERCENTILE))
             thresh_by_color[color] = 0.5 * (empty_percentile + occupancy_low)
         else:
             thresh_by_color[color] = fallback_thresh
@@ -224,9 +204,9 @@ def calibrate_occupancy_threshold(
 def detect_occupancy(
         board: np.ndarray,
         thresholds: dict[str, object],
-        margin_ratio: float = 0.20,
-        vertical_shift_ratio: float = 0.0,
-        center_ratio: float = 0.8,
+        margin_ratio: float = DEFAULT_MARGIN_RATIO,
+        vertical_shift_ratio: float = DEFAULT_VERTICAL_SHIFT_RATIO,
+        center_ratio: float = DEFAULT_CENTER_RATIO,
 ) -> np.ndarray:
     """Detects occupied squares on a board image using calibrated Lab distance thresholds.
 

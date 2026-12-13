@@ -2,17 +2,16 @@ import cv2
 import numpy as np
 
 from chess_tracker.pieces.board_state import (
-    CellState,
     extract_cell_crop,
     standard_initial_board,
 )
-
-BOARD_SIZE = 8
+from chess_tracker.pieces.const import CellState, BOARD_SIZE, DEFAULT_CENTER_RATIO, DEFAULT_MARGIN_RATIO, \
+    DEFAULT_VERTICAL_SHIFT_RATIO, DEFAULT_COLOR_FALLBACK_THRESHOLD
 
 
 def compute_piece_brightness(
         cell_background: np.ndarray,
-        center_ratio: float = 0.5,
+        center_ratio: float = DEFAULT_CENTER_RATIO,
 ) -> float:
     """
     Compute the median perceptual brightness of the central region of a cell crop.
@@ -46,9 +45,9 @@ def compute_piece_brightness(
 def calibrate_color_threshold(
         board: np.ndarray,
         expected_board: np.ndarray | None = None,
-        margin_ratio: float = 0.18,
-        vertical_shift_ratio: float = 0.0,
-        fallback_thresh: float = 0.12,
+        margin_ratio: float = DEFAULT_MARGIN_RATIO,
+        vertical_shift_ratio: float = DEFAULT_VERTICAL_SHIFT_RATIO,
+        fallback_thresh: float = DEFAULT_COLOR_FALLBACK_THRESHOLD,
 ) -> float:
     """
     Calibrate the brightness threshold separating white and black pieces
@@ -121,8 +120,8 @@ def classify_piece_color(
 def classify_whole_board(
         board: np.ndarray,
         thresholds: dict[str, float],
-        margin_ratio: float = 0.18,
-        vertical_shift_ratio: float = 0.0,
+        margin_ratio: float = DEFAULT_MARGIN_RATIO,
+        vertical_shift_ratio: float = DEFAULT_VERTICAL_SHIFT_RATIO,
 ) -> np.ndarray:
     """
     Classify piece color across every square on the board.
