@@ -57,22 +57,13 @@ class BoardMapper:
         except ValueError:
             return uci_str
 
-        # Standardowa mapa pól (0..63), gdzie wiersz 0 to linia 8 (a8=56 .. h8=63),
-        # a wiersz 7 to linia 1 (a1=0 .. h1=7)
-        standard_squares = np.array(
-            [[chess.square(col, 7 - row) for col in range(8)] for row in range(8)]
-        )
 
-        # Obracamy mapę tak samo jak obraz z kamery
+        standard_squares = np.array([[chess.square(col, 7 - row) for col in range(8)] for row in range(8)])
+
         cam_squares = np.rot90(standard_squares, k=self.orientation.value)
 
-        # Współrzędne (row, col) pól z perspektywy kamery
-        from_r, from_c = 7 - chess.square_rank(move.from_square), chess.square_file(
-            move.from_square
-        )
-        to_r, to_c = 7 - chess.square_rank(move.to_square), chess.square_file(
-            move.to_square
-        )
+        from_r, from_c = 7 - chess.square_rank(move.from_square), chess.square_file(move.from_square)
+        to_r, to_c = 7 - chess.square_rank(move.to_square), chess.square_file(move.to_square)
 
         real_from = int(cam_squares[from_r, from_c])
         real_to = int(cam_squares[to_r, to_c])
