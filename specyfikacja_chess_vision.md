@@ -200,7 +200,7 @@ video/reader.py (frame BGR, frame_idx, timestamp)
 1. **Zgodność z Python >= 3.11:** Zgodnie z `pyproject.toml` kod musi działać na Pythonie 3.11+ (nie używać symboli dodanych w 3.13, takich jak `from warnings import deprecated`).
 2. **Importy pakietowe:** Wszystkie importy wewnątrz `src/` wyłącznie jako pełne importy pakietowe (`from chess_tracker.core.types import ...`). Zakaz lokalnych importów skryptowych i niestandardowych sufiksów plików typu `_E.py`.
 3. **Zero magicznych liczb:** Wszystkie progi i stałe algorytmiczne wczytywane są z `config/default.yaml`.
-4. **Pełne typowanie i ujednolicone docstringi:** Każda funkcja i metoda posiada adnotacje typów (Python 3.11+) oraz docstring w spójnym formacie w języku polskim: (`Arguments:` / `Returns:` / `Raises:`):
+4. **Pełne typowanie i ujednolicone docstringi:** Każda funkcja i metoda posiada adnotacje typów (Python 3.11+) oraz docstring w spójnym formacie w języku polskim: (`Argumenty:` / `Zwraza:` / `Wyjątki:`):
    ```python
    def extract_cell_crop(
        board: np.ndarray,
@@ -209,18 +209,18 @@ video/reader.py (frame BGR, frame_idx, timestamp)
        margin_ratio: float,
        vertical_shift_ratio: float = 0.0,
    ) -> np.ndarray:
-       """Extracts a cropped cell image from a rectified chessboard.
+        """Wyodrębnia przycięty obraz pola z wyprostowanej szachownicy.
 
-       Arguments:
-           board: Warped chess board image (H x W x C or H x W).
-           row: Row index in range [0, BOARD_SIZE - 1].
-           col: Column index in range [0, BOARD_SIZE - 1].
-           margin_ratio: Inner margin trimmed on each side to avoid grid lines.
-           vertical_shift_ratio: Vertical offset in cell heights (useful for angled views).
-
-       Returns:
-           Cropped sub-image for the requested cell.
-       """
+        Argumenty:
+            board: Obraz przekształconej szachownicy (H x W x C lub H x W).
+            row: Indeks wiersza z zakresu [0, BOARD_SIZE - 1].
+            col: Indeks kolumny z zakresu [0, BOARD_SIZE - 1].
+            margin_ratio: Wewnętrzny margines przycinany z każdej strony w celu uniknięcia linii siatki.
+            vertical_shift_ratio: Przesunięcie pionowe wyrażone w wysokości pola (przydatne przy widokach pod kątem).
+    
+        Zwraca:
+            Przycięty fragment obrazu odpowiadający wskazanemu polu.
+        """
    ```
 5. **Separacja logiki od UI:** Moduły `core/`, `video/`, `board/`, `pieces/`, `moves/`, `chess_engine/` nie mogą wywoływać `cv2.imshow()` ani `cv2.waitKey()`.
 6. **Spójność skali progów:** Wartości progów zapasowych (*fallback*) muszą odpowiadać rzeczywistej skali metryk (kanał `L` w OpenCV Lab to `[0, 255]`, odległość euklidesowa w Lab to skala dziesiątek jednostek, a nie `[0.0, 1.0]`).
