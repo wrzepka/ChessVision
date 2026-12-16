@@ -20,16 +20,19 @@ def compute_occupancy_ratio(
         canny_high: int = 200
 ) -> float:
     """
-    Computes the ratio of edge pixels in a board cell as an occupancy probability score.
+    Oblicza wskaźnik zajętości pola szachownicy na podstawie gęstości krawędzi oraz zmienności jasności obrazu.
 
-    Arguments:
-        cell_background: Cropped cell image in BGR format.
-        blur_ksize: Kernel size `(width, height)` for Gaussian blurring.
-        canny_low: Lower hysteresis threshold for Canny edge detection.
-        canny_high: Upper hysteresis threshold for Canny edge detection.
+    Args:
+        cell_background: Wycięty obraz pojedynczego pola w formacie BGR.
+        blur_ksize: Rozmiar jądra `(szerokość, wysokość)` dla rozmycia Gaussa.
+        canny_low: Dolny próg histerezy dla detektora krawędzi Canny'ego.
+        canny_high: Górny próg histerezy dla detektora krawędzi Canny'ego.
 
     Returns:
-        Edge pixel ratio in the range `[0.0, 1.0]`, or `0.0` if the crop is empty.
+        Wynik liczbowy określający prawdopodobieństwo zajętości pola
+        (suma udziału pikseli krawędzi oraz połowy znormalizowanego odchylenia
+        standardowego kanału jasności L z przestrzeni LAB) lub `0.0`, jeśli
+        wycinek jest pusty.
     """
     if cell_background.size == 0:
         return 0.0
@@ -46,14 +49,18 @@ def compute_occupancy_ratio(
 
 
 def compute_cell_lab(cell_crop: np.ndarray, center_ratio: float = DEFAULT_CENTER_RATIO) -> np.ndarray:
-    """Computes the median `[L, a, b]` vector from the center of the cell.
+    """
+    Oblicza medianę wektora `[L, a, b]` ze środkowego obszaru pola.
 
-    Arguments:
-        cell_crop: Cropped cell image in BGR format.
-        center_ratio: Fraction of the cell's width and height to retain around the center, in the range `(0.0, 1.0]`.
+    Wycina centralny fragment obrazu pola na podstawie podanego współczynnika, konwertuje go z przestrzeni BGR do LAB,
+    a następnie wyznacza medianę wartości dla każdego z trzech kanałów.
+
+    Args:
+        cell_crop: Wycięty obraz pojedynczego pola w formacie BGR.
+        center_ratio: Ułamek szerokości i wysokości pola zachowywany wokół jego środka, z zakresu `(0.0, 1.0]`.
 
     Returns:
-        A 1D `np.ndarray` of shape `(3,)` and dtype `float` containing the median `[L, a, b]` values.
+        Jednowymiarowa tablica `np.ndarray` o kształcie `(3,)` i typie `float`, zawierająca mediany kanałów `[L, a, b]`.
     """
     h, w = cell_crop.shape[:2]
     pad_y = int(round(h * (1.0 - center_ratio) * 0.5))
@@ -69,16 +76,20 @@ def compute_cell_distance(
         center_ratio: float = DEFAULT_CENTER_RATIO,
         percentile: float = DEFAULT_OCC_DISTANCE_PERCENTILE,
 ) -> float:
-    """Computes the N-th percentile of per-pixel `[L, a, b]` distances from an empty-cell reference.
+    """
+    Oblicza N-ty percentyl odległości `[L, a, b]` pikseli od wzorca pustego pola.
 
-    Arguments:
-        cell_crop: Cropped cell image in BGR format.
-        reference_lab: Reference `[L, a, b]` color vector of an empty cell of the same color, with shape `(3,)`.
-        center_ratio: Fraction of the cell's width and height to retain around the center, in the range `(0.0, 1.0]`.
-        percentile: Percentile in the range `[0.0, 100.0]` applied to the per-pixel Lab distances.
+    Wycina centralny obszar pola, konwertuje go z przestrzeni BGR do LAB, a następnie wyznacza odległość euklidesową
+    każdego piksela od wektora referencyjnego i zwraca wskazany percentyl tych odległości.
+
+    Args:
+        cell_crop: Wycięty obraz pojedynczego pola w formacie BGR.
+        reference_lab: Referencyjny wektor koloru `[L, a, b]` pustego pola tej samej barwy, o kształcie `(3,)`.
+        center_ratio: Ułamek szerokości i wysokości pola zachowywany wokół jego środka, z zakresu `(0.0, 1.0]`.
+        percentile: Percentyl z zakresu `[0.0, 100.0]` stosowany do obliczonych odległości pikseli w przestrzeni LAB.
 
     Returns:
-        The computed N-th percentile Lab distance as a `float`.
+        Obliczona wartość N-tego percentyla odległości w przestrzeni LAB jako `float`.
     """
     h, w = cell_crop.shape[:2]
     pad_y = int(round(h * (1.0 - center_ratio) * 0.5))
@@ -94,18 +105,23 @@ def compute_empty_references(
         expected_board: np.ndarray,
         center_ratio: float = DEFAULT_CENTER_RATIO,
 ) -> dict[CellColor, np.ndarray]:
-    """Computes reference `[L, a, b]` color vectors for empty light and dark board cells.
+    """
+    Oblicza referencyjne wektory koloru `[L, a, b]` dla pustych jasnych i ciemnych pól.
 
-    Arguments:
-        crops: Mapping from `(row, col)` board coordinates to cropped cell images in BGR format.
-        expected_board: A `BOARD_SIZE x BOARD_SIZE` array of expected `CellState` values indicating which squares are
-            empty.
-        center_ratio: Fraction of each cell's width and height to retain around the center when computing its Lab color,
-            in the range `(0.0, 1.0]`.
+    Na podstawie oczekiwanego stanu szachownicy wybiera puste pola, wyznacza dla każdego z nich medianę koloru w
+    przestrzeni LAB, a następnie agreguje wyniki osobno dla pól jasnych i ciemnych, obliczając ich zbiorczą medianę.
+
+    Args:
+        crops: Słownik mapujący współrzędne `(wiersz, kolumna)` na wycięte obrazy poszczególnych pól w formacie BGR.
+        expected_board: Tablica o wymiarach `BOARD_SIZE x BOARD_SIZE` zawierająca oczekiwane wartości `CellState`,
+            wskazujące które pola są puste.
+        center_ratio: Ułamek szerokości i wysokości każdego pola zachowywany wokół jego środka podczas obliczania
+            koloru LAB, z zakresu `(0.0, 1.0]`.
 
     Returns:
-        A dictionary mapping each `CellColor` (`LIGHT`, `DARK`) that has at least one empty sample to its median
-            reference `[L, a, b]` `np.ndarray` of shape `(3,)` and dtype `float`.
+        Słownik mapujący każdy kolor pola `CellColor` (`LIGHT`, `DARK`), dla którego znaleziono co najmniej jedną pustą
+        próbkę, na odpowiadający mu referencyjny wektor `[L, a, b]` jako tablicę `np.ndarray` o kształcie `(3,)`
+        i typie `float`.
     """
     empty_labs: dict[CellColor, list[np.ndarray]] = {color: [] for color in CellColor}
 
@@ -126,6 +142,20 @@ def extract_board_crops(
         margin_ratio: float = DEFAULT_MARGIN_RATIO,
         vertical_shift_ratio: float = DEFAULT_VERTICAL_SHIFT_RATIO,
 ) -> dict[tuple[int, int], np.ndarray]:
+    """
+    Wycina wszystkie pola szachownicy do słownika współrzędnych i obrazów.
+
+    Iteruje po wszystkich wierszach i kolumnach szachownicy o rozmiarze `BOARD_SIZE x BOARD_SIZE`, wycinając pojedyncze
+    pola z uwzględnieniem zadanych marginesów i przesunięcia pionowego.
+
+    Args:
+        board: Obraz całej wyprostowanej szachownicy w formacie BGR.
+        margin_ratio: Współczynnik marginesu przycinanego z każdej strony pojedynczego pola.
+        vertical_shift_ratio: Współczynnik pionowego przesunięcia okna wycinania względem środka pola.
+
+    Returns:
+        Słownik mapujący współrzędne `(wiersz, kolumna)` na wycięte obrazy poszczególnych pól jako tablice `np.ndarray`.
+    """
     crops: dict[tuple[int, int], np.ndarray] = {}
     for row in range(BOARD_SIZE):
         for col in range(BOARD_SIZE):
@@ -146,6 +176,29 @@ def compute_threshold_map(
         center_ratio: float = DEFAULT_CENTER_RATIO,
         fallback_thresh: float = DEFAULT_OCC_FALLBACK_THRESHOLD,
 ) -> np.ndarray:
+    """
+    Oblicza mapę progów decyzyjnych dla klasyfikacji zajętości pól szachownicy.
+
+    Dla każdego pola oblicza odległość w przestrzeni LAB od wzorca pustego pola odpowiedniej barwy, a następnie
+    rozdziela wyniki na pola puste i zajęte zgodnie z `expected_board`. Próg dla każdego koloru (`LIGHT`, `DARK`)
+    wyznaczany jest jako średnia z górnego percentyla wyników pól pustych oraz dolnego percentyla wyników pól zajętych
+    (lub przyjmuje wartość `fallback_thresh`, gdy brakuje próbek).
+
+    Args:
+        crops: Słownik mapujący współrzędne `(wiersz, kolumna)` na wycięte obrazy poszczególnych pól w formacie BGR.
+        expected_board: Tablica o wymiarach `BOARD_SIZE x BOARD_SIZE` zawierająca oczekiwane wartości `CellState`,
+            rozróżniające pola puste od zajętych.
+        empty_reference: Słownik mapujący kolor pola `CellColor` na referencyjny wektor koloru `[L, a, b]`
+            pustego pola o kształcie `(3,)`.
+        center_ratio: Ułamek szerokości i wysokości pola zachowywany wokół jego środka podczas obliczania odległości
+            LAB, z zakresu `(0.0, 1.0]`.
+        fallback_thresh: Domyślny próg zastępczy stosowany dla danego koloru pola, gdy brakuje próbek pól pustych
+            lub zajętych.
+
+    Returns:
+        Dwuwymiarowa tablica `np.ndarray` o kształcie `(BOARD_SIZE, BOARD_SIZE)` i typie `float`, zawierająca próg
+        decyzyjny przypisany do każdego pola.
+    """
     empty_scores: dict[CellColor, list[float]] = {color: [] for color in CellColor}
     occupancy_scores: dict[CellColor, list[float]] = {color: [] for color in CellColor}
 
@@ -184,6 +237,29 @@ def calibrate_occupancy_threshold(
         center_ratio: float = DEFAULT_CENTER_RATIO,
         fallback_thresh: float = DEFAULT_OCC_FALLBACK_THRESHOLD,
 ) -> dict[str, object]:
+    """
+    Kalibruje mapę progów zajętości oraz referencyjne kolory pustych pól szachownicy.
+
+    Wycina wszystkie pola szachownicy, wyznacza wzorcowe wektory kolorów `[L, a, b]` dla pustych pól jasnych i ciemnych
+    na podstawie oczekiwanego układu figur, a następnie oblicza mapę progów decyzyjnych do klasyfikacji zajętości
+    każdego pola.
+
+    Args:
+        board: Obraz całej wyprostowanej szachownicy w formacie BGR.
+        expected_board: Opcjonalna tablica o wymiarach `BOARD_SIZE x BOARD_SIZE` zawierająca oczekiwane stany pól
+            `CellState`. Jeśli `None`, używane jest standardowe ustawienie początkowe z `standard_initial_board()`.
+        margin_ratio: Współczynnik marginesu przycinanego z każdej strony pojedynczego pola podczas wycinania.
+        vertical_shift_ratio: Współczynnik pionowego przesunięcia okna wycinania względem środka pola.
+        center_ratio: Ułamek szerokości i wysokości każdego pola zachowywany wokół jego środka podczas obliczania
+            kolorów LAB, z zakresu `(0.0, 1.0]`.
+        fallback_thresh: Domyślny próg zastępczy przekazywany do obliczeń mapy progów w przypadku braku wystarczającej
+            liczby próbek pól pustych lub zajętych.
+
+    Returns:
+        Słownik z kluczami `"thresholds"` (tablica `np.ndarray` o kształcie `(BOARD_SIZE, BOARD_SIZE)` i typie `float`
+        z progami zajętości) oraz `"empty_reference"` (słownik mapujący `CellColor` na referencyjny wektor`[L, a, b]`
+        pustego pola jako `np.ndarray` o kształcie `(3,)`).
+    """
     expected_board = expected_board if expected_board is not None else standard_initial_board()
     crops = extract_board_crops(board, margin_ratio, vertical_shift_ratio)
     empty_reference = compute_empty_references(crops, expected_board, center_ratio=center_ratio)
@@ -207,20 +283,25 @@ def detect_occupancy(
         vertical_shift_ratio: float = DEFAULT_VERTICAL_SHIFT_RATIO,
         center_ratio: float = DEFAULT_CENTER_RATIO,
 ) -> np.ndarray:
-    """Detects occupied squares on a board image using calibrated Lab distance thresholds.
+    """
+    Wykrywa zajęte pola na obrazie szachownicy przy użyciu skalibrowanych progów LAB.
 
-    Arguments:
-        board: Rectified board image in BGR format.
-        thresholds: Calibration dictionary containing an `"occupancy"` key mapped to the dictionary returned
-            by `calibrate_occupancy_threshold` (with `"thresholds"` and `"empty_ref"` entries).
-        margin_ratio: Margin ratio trimmed from cell borders in `extract_cell_crop`.
-        vertical_shift_ratio: Vertical shift ratio applied in `extract_cell_crop`.
-        center_ratio: Fraction of each cell's width and height to retain around the center when computing Lab distances,
-            in the range `(0.0, 1.0]`.
+    Wycina wszystkie pola szachownicy, oblicza dla każdego z nich odległość w przestrzeni LAB od wzorca pustego pola
+    odpowiadającej barwy, a następnie porównuje wynik z mapą progów kalibracyjnych, aby określić, czy na polu stoi
+    figura.
+
+    Args:
+        board: Wyprostowany obraz całej szachownicy w formacie BGR.
+        thresholds: Słownik kalibracyjny zawierający klucz `"occupancy"` zmapowany na słownik zwrócony przez
+            `calibrate_occupancy_threshold` (posiadający klucze `"thresholds"` oraz `"empty_reference"`).
+        margin_ratio: Współczynnik marginesu przycinanego z krawędzi pojedynczego pola w funkcji `extract_cell_crop`.
+        vertical_shift_ratio: Współczynnik pionowego przesunięcia okna wycinania stosowany w funkcji `extract_cell_crop`.
+        center_ratio: Ułamek szerokości i wysokości każdego pola zachowywany wokół jego środka podczas obliczania
+            odległości LAB, z zakresu `(0.0, 1.0]`.
 
     Returns:
-        A `BOARD_SIZE x BOARD_SIZE` boolean `np.ndarray` where `True` indicates
-        an occupied square and `False` indicates an empty square.
+        Tablica boolowska `np.ndarray` o wymiarach `BOARD_SIZE x BOARD_SIZE`, w której `True` oznacza pole zajęte,
+        a `False` oznacza pole puste.
     """
     occupancy_dict = thresholds["occupancy"]
     threshold_map = occupancy_dict["thresholds"]
