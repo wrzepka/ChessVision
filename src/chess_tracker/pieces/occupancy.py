@@ -121,39 +121,12 @@ def compute_empty_references(
     return result
 
 
-# TODO: local/adaptive thresholding in future (probably)!
-def calibrate_occupancy_threshold(
+def extract_board_crops(
         board: np.ndarray,
-        expected_board: np.ndarray | None = None,
         margin_ratio: float = DEFAULT_MARGIN_RATIO,
         vertical_shift_ratio: float = DEFAULT_VERTICAL_SHIFT_RATIO,
-        center_ratio: float = DEFAULT_CENTER_RATIO,
-        fallback_thresh: float = DEFAULT_OCC_FALLBACK_THRESHOLD,
-) -> dict[str, object]:
-    """Calibrates per-cell `[L, a, b]` occupancy thresholds from a board image with a known state.
-
-    Arguments:
-        board: Rectified board image in BGR format.
-        expected_board: A `BOARD_SIZE x BOARD_SIZE` array of expected `CellState` values. Defaults to
-            `standard_initial_board()` if `None`.
-        margin_ratio: Margin ratio trimmed from cell borders in `extract_cell_crop`.
-        vertical_shift_ratio: Vertical shift ratio applied in `extract_cell_crop`.
-        center_ratio: Fraction of each cell's width and height to retain around the center when computing Lab
-            references and distances, in the range `(0.0, 1.0]`.
-        fallback_thresh: Fallback distance threshold used for a square color when either its empty or occupied score
-            list is empty.
-
-    Returns:
-        A dictionary with calibrated occupancy data.
-
-        - `"thresholds"`: A `BOARD_SIZE x BOARD_SIZE` `np.ndarray` of `float` calibrated Lab distance thresholds
-            for each square.
-        - `"empty_reference"`: A `dict[CellColor, np.ndarray]` mapping each `CellColor` to its median
-            empty-square `[L, a, b]` reference vector.
-    """
-    expected_board = expected_board if expected_board is not None else standard_initial_board()
+) -> dict[tuple[int, int], np.ndarray]:
     crops: dict[tuple[int, int], np.ndarray] = {}
-
     for row in range(BOARD_SIZE):
         for col in range(BOARD_SIZE):
             crops[(row, col)] = extract_cell_crop(
@@ -163,38 +136,64 @@ def calibrate_occupancy_threshold(
                 margin_ratio=margin_ratio,
                 vertical_shift_ratio=vertical_shift_ratio,
             )
-    empty_reference = compute_empty_references(crops, expected_board, center_ratio=center_ratio)
+    return crops
 
+
+def compute_threshold_map(
+        crops: dict[tuple[int, int], np.ndarray],
+        expected_board: np.ndarray,
+        empty_reference: dict[CellColor, np.ndarray],
+        center_ratio: float = DEFAULT_CENTER_RATIO,
+        fallback_thresh: float = DEFAULT_OCC_FALLBACK_THRESHOLD,
+) -> np.ndarray:
     empty_scores: dict[CellColor, list[float]] = {color: [] for color in CellColor}
     occupancy_scores: dict[CellColor, list[float]] = {color: [] for color in CellColor}
 
-    for row in range(BOARD_SIZE):
-        for col in range(BOARD_SIZE):
-            cell_color = CellColor.get_color_based_on_cell(row, col)
-            if cell_color not in empty_reference:
-                continue
-            score = compute_cell_distance(crops[(row, col)], empty_reference[cell_color], center_ratio=center_ratio)
+    for (row, col), crop in crops.items():
+        cell_color = CellColor.get_color_based_on_cell(row, col)
+        if cell_color not in empty_reference:
+            continue
+        score = compute_cell_distance(crop, empty_reference[cell_color], center_ratio=center_ratio)
+        if expected_board[row, col] == CellState.EMPTY:
+            empty_scores[cell_color].append(score)
+        else:
+            occupancy_scores[cell_color].append(score)
 
-            if expected_board[row, col] == CellState.EMPTY:
-                empty_scores[cell_color].append(score)
-            else:
-                occupancy_scores[cell_color].append(score)
-
-    thresholds_map = np.full((BOARD_SIZE, BOARD_SIZE), fallback_thresh, dtype=float)
     thresh_by_color: dict[CellColor, float] = {}
-
     for color in CellColor:
         if empty_scores[color] and occupancy_scores[color]:
-            empty_percentile = float(np.percentile(empty_scores[color], EMPTY_HIGH_PERCENTILE))
-            occupancy_low = float(np.percentile(occupancy_scores[color], OCCUPANCY_LOW_PERCENTILE))
-            thresh_by_color[color] = 0.5 * (empty_percentile + occupancy_low)
+            empty_high = float(np.percentile(empty_scores[color], EMPTY_HIGH_PERCENTILE))
+            occ_low = float(np.percentile(occupancy_scores[color], OCCUPANCY_LOW_PERCENTILE))
+            thresh_by_color[color] = 0.5 * (empty_high + occ_low)
         else:
             thresh_by_color[color] = fallback_thresh
 
+    thresholds_map = np.empty((BOARD_SIZE, BOARD_SIZE), dtype=float)
     for row in range(BOARD_SIZE):
         for col in range(BOARD_SIZE):
             thresholds_map[row, col] = thresh_by_color[CellColor.get_color_based_on_cell(row, col)]
+    return thresholds_map
 
+
+# TODO: local/adaptive thresholding in future (probably)!
+def calibrate_occupancy_threshold(
+        board: np.ndarray,
+        expected_board: np.ndarray | None = None,
+        margin_ratio: float = DEFAULT_MARGIN_RATIO,
+        vertical_shift_ratio: float = DEFAULT_VERTICAL_SHIFT_RATIO,
+        center_ratio: float = DEFAULT_CENTER_RATIO,
+        fallback_thresh: float = DEFAULT_OCC_FALLBACK_THRESHOLD,
+) -> dict[str, object]:
+    expected_board = expected_board if expected_board is not None else standard_initial_board()
+    crops = extract_board_crops(board, margin_ratio, vertical_shift_ratio)
+    empty_reference = compute_empty_references(crops, expected_board, center_ratio=center_ratio)
+    thresholds_map = compute_threshold_map(
+        crops,
+        expected_board,
+        empty_reference,
+        center_ratio=center_ratio,
+        fallback_thresh=fallback_thresh,
+    )
     return {
         "thresholds": thresholds_map,
         "empty_reference": empty_reference,
@@ -227,19 +226,17 @@ def detect_occupancy(
     threshold_map = occupancy_dict["thresholds"]
     empty_reference = occupancy_dict["empty_reference"]
 
+    crops = extract_board_crops(board, margin_ratio, vertical_shift_ratio)
+
     occupied = np.zeros((BOARD_SIZE, BOARD_SIZE), dtype=bool)
 
     for row in range(BOARD_SIZE):
         for col in range(BOARD_SIZE):
-            crop = extract_cell_crop(
-                board,
-                row,
-                col,
-                margin_ratio=margin_ratio,
-                vertical_shift_ratio=vertical_shift_ratio,
-            )
             cell_color = CellColor.get_color_based_on_cell(row, col)
-            distance = compute_cell_distance(crop, empty_reference[cell_color], center_ratio=center_ratio)
+            ref = empty_reference.get(cell_color)
+            if ref is None:
+                continue
+            distance = compute_cell_distance(crops[(row, col)], ref, center_ratio=center_ratio)
             occupied[row, col] = distance > threshold_map[row, col]
 
     return occupied
