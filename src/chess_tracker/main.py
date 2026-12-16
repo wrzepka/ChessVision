@@ -7,7 +7,9 @@ import numpy as np
 from chess_tracker.board.grid import warp_board
 from chess_tracker.board.overlay import draw_grid, draw_hidden_squares, draw_stability
 from chess_tracker.board.tracker import BoardTracker
-from chess_tracker.pieces.const import BOARD_SIZE, CellState
+from chess_tracker.pieces.board_state import extract_cell_crop
+from chess_tracker.pieces.classifier import compute_piece_brightness
+from chess_tracker.pieces.const import BOARD_SIZE, CellState, CellColor
 from chess_tracker.pieces.pieces_detector import PieceDetector
 
 VIDEO_PATH = Path(__file__).resolve().parents[2] / "data/raw_videos/game1+1.mp4"
@@ -45,7 +47,7 @@ def main():
             if not piece_detector.is_calibrated:
                 piece_detector.calibrate(warped_board)
             board_state = piece_detector.detect(warped_board)
-            cv2.imshow("PIECES DETECTION", board_state_overlay(warped_board, board_state))
+            cv2.imshow("PIECES DETECTION", board_state_overlay(warped_board, board_state, piece_detector, True))
 
         cv2.imshow(WINDOW_NAME, overlay)
         elapsed_ms = (time.perf_counter() - start) * 1000
@@ -58,20 +60,29 @@ def main():
     cv2.destroyAllWindows()
 
 
-def board_state_overlay(warped_board: np.ndarray, board_state: np.ndarray) -> np.ndarray:
+def board_state_overlay(
+    warped_board: np.ndarray,
+    board_state: np.ndarray,
+    piece_detector: PieceDetector | None = None,
+    show_values: bool = False,
+) -> np.ndarray:
     """
     Tymczasowa metoda tworząca nakładkę na stabilną klatkę, wyprostowanej planszy, ułatwiającą analizę poprawności rozpoznawania pionów.
 
     Args:
-        warped_board: Wyrównany (wyprostowany) obraz planszy w formacie tablicy NumPy
-            (np. BGR z OpenCV, kształt ``(H, W, C)`` lub ``(H, W)``).
-        board_state: Tablica 8x8 z aktualnym stanem pól planszy
-            (wartości zgodne z ``CellState``, np. ``EMPTY``,``WHITE`` oraz pozostałe).
+        warped_board: Wyrównany (wyprostowany) obraz planszy w formacie tablicy NumPy (np. BGR z OpenCV, kształt
+            `(H, W, C)` lub `(H, W)`).
+        board_state: Tablica 8x8 z aktualnym stanem pól planszy (wartości zgodne z `CellState`, np. `EMPTY`,`WHITE`
+            oraz pozostałe).
+        piece_detector: Opcjonalna instancja `PieceDetector` wykorzystywana do pobrania parametrów wycinka pola,
+            progów referencyjnych oraz obliczenia jasności piona. Wymagana, gdy `show_values=True`.
+        show_values: Jeśli `True` (oraz podano `piece_detector`), pod etykietą pola wyświetla zaokrągloną do liczby
+            całkowitej wartość jasności piona (z funkcji `compute_piece_brightness`). Domyślnie `False`.
 
     Returns:
-        Nowa tablica NumPy będąca kopią ``warped_board`` z wycentrowanymi napisami ``"W"`` (kolor turkusowy w BGR: ``(255, 255, 0)``) dla ``CellState.WHITE``
-        oraz ``"B"`` (kolor żółty w BGR: ``(0, 255, 255)``) dla
-        pozostałych niepustych pól.
+        Nowa tablica NumPy będąca kopią `warped_board` z wycentrowanymi napisami: `"W"` (kolor turkusowy w BGR:
+        `(255, 255, 0)`) dla `CellState.WHITE`, `"B"` (kolor żółty w BGR: `(0, 255, 255)`) dla pozostałych niepustych
+        pól oraz opcjonalnie białą wartością jasności pod etykietą (BGR: `(255, 255, 255)`).
 
     """
     view = warped_board.copy()
@@ -79,8 +90,6 @@ def board_state_overlay(warped_board: np.ndarray, board_state: np.ndarray) -> np
     cell_h, cell_w = h / BOARD_SIZE, w / BOARD_SIZE
 
     font = cv2.FONT_HERSHEY_SIMPLEX
-    font_scale = 0.8
-    thickness = 2
 
     for row in range(BOARD_SIZE):
         for col in range(BOARD_SIZE):
@@ -91,27 +100,39 @@ def board_state_overlay(warped_board: np.ndarray, board_state: np.ndarray) -> np
             cx = int((col + 0.5) * cell_w)
             cy = int((row + 0.5) * cell_h)
 
-            if state == CellState.WHITE:
-                label = "W"
-                color = (255, 255, 0)
-            else:
-                label = "B"
-                color = (0, 255, 255)
+            label = "W" if state == CellState.WHITE else "B"
+            color = (255, 255, 0) if state == CellState.WHITE else (0, 255, 255)
 
-            (text_w, text_h), baseline = cv2.getTextSize(label, font, font_scale, thickness)
-            text_x = int(cx - text_w / 2)
-            text_y = int(cy + text_h / 2)
-
+            (tw, th), _ = cv2.getTextSize(label, font, 0.8, 2)
             cv2.putText(
-                view,
-                label,
-                (text_x, text_y),
-                font,
-                font_scale,
-                color,
-                thickness,
-                cv2.LINE_AA,
+                view, label, (int(cx - tw / 2), int(cy + th / 2)),
+                font, 0.8, color, 2, cv2.LINE_AA,
             )
+
+            if show_values and piece_detector is not None:
+                crop = extract_cell_crop(
+                    warped_board,
+                    row,
+                    col,
+                    margin_ratio=piece_detector.margin_ratio,
+                    vertical_shift_ratio=piece_detector.vertical_shift_ratio,
+                )
+                ref = None
+                if piece_detector.occupancy_thresholds is not None:
+                    cell_color = CellColor.get_color_based_on_cell(row, col)
+                    ref = piece_detector.occupancy_thresholds["empty_reference"].get(cell_color)
+
+                l_val = compute_piece_brightness(
+                    crop,
+                    center_ratio=piece_detector.center_ratio,
+                    reference_lab=ref,
+                )
+                val_text = f"{l_val:.0f}"
+                (vw, vh), _ = cv2.getTextSize(val_text, font, 0.45, 1)
+                cv2.putText(
+                    view, val_text, (int(cx - vw / 2), int(cy + th / 2 + vh + 4)),
+                    font, 0.45, (255, 255, 255), 1, cv2.LINE_AA,
+                )
 
     return view
 
