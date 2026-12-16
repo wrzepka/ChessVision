@@ -3,8 +3,7 @@ import numpy as np
 from chess_tracker.pieces.const import BOARD_SIZE, CellState, DEFAULT_MARGIN_RATIO, DEFAULT_VERTICAL_SHIFT_RATIO
 
 
-# TODO: build up initial board based on piece colors!
-def standard_initial_board() -> np.ndarray:
+def standard_initial_board(white_on_top: bool = False) -> np.ndarray:
     """
     Creates BOARD_SIZE x BOARD_SIZE ndarray representing the starting chess board state.
     Row 0 - 1 represents BLACK (for now)
@@ -14,10 +13,10 @@ def standard_initial_board() -> np.ndarray:
         BOARD_SIZE x BOARD_SIZE ndarray representing the starting chess board state
     """
     board = np.full((BOARD_SIZE, BOARD_SIZE), CellState.EMPTY, dtype=object)
-    board[0, :] = CellState.BLACK
-    board[1, :] = CellState.BLACK
-    board[6, :] = CellState.WHITE
-    board[7, :] = CellState.WHITE
+    top_color = CellState.WHITE if white_on_top else CellState.BLACK
+    bottom_color = CellState.BLACK if white_on_top else CellState.WHITE
+    board[0:2, :] = top_color
+    board[6:8, :] = bottom_color
     return board
 
 

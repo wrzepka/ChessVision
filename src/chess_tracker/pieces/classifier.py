@@ -117,7 +117,7 @@ def classify_piece_color(
     return CellState.WHITE if brightness >= thresholds["color"] else CellState.BLACK
 
 
-def classify_whole_board(
+def classify_piece_colors(
         board: np.ndarray,
         thresholds: dict[str, float],
         margin_ratio: float = DEFAULT_MARGIN_RATIO,
