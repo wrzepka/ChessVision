@@ -86,7 +86,12 @@ class PieceDetector:
             margin_ratio=self.margin_ratio,
             vertical_shift_ratio=self.vertical_shift_ratio,
             fallback_thresh=self.color_fallback_thresh,
+            center_ratio=self.center_ratio,
+            empty_reference=self.occupancy_thresholds["empty_reference"],
         )
+
+        print("OCC THRESHOLD =", self.occupancy_thresholds)
+        print("COLOR_THRESHOLD =", self.color_threshold)
 
     def detect(self, warped_board: np.ndarray) -> np.ndarray:
         """
@@ -117,8 +122,10 @@ class PieceDetector:
         colors = classify_piece_colors(
             warped_board,
             thresholds=color_cfg,
+            empty_reference=self.occupancy_thresholds["empty_reference"],
             margin_ratio=self.margin_ratio,
             vertical_shift_ratio=self.vertical_shift_ratio,
+            center_ratio=self.center_ratio,
         )
         return build_board_state(occupancy, colors)
 
