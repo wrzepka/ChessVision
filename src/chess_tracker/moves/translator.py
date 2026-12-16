@@ -1,6 +1,6 @@
 """
-Translation utilities between `python-chess` board representations and the 8x8
-`CellState` matrix used by the vision pipeline.
+Narzędzia tłumaczące reprezentację planszy z `python-chess` na macierz 8x8
+wartości `CellState` używaną przez potok wizyjny (oraz w drugą stronę dla współrzędnych).
 """
 
 from enum import Enum
@@ -16,15 +16,15 @@ logger = logging.getLogger(__name__)
 
 class BoardOrientation(Enum):
     """
-    Defines how the physical chessboard is oriented in the rectified top-down
-    camera image.
+    Określa orientację fizycznej szachownicy na wyprostowanym obrazie z kamery
+    skierowanej z góry.
 
-    Each member indicates which edge of the 8x8 matrix contains White's home
-    ranks (ranks 1 and 2):
-    - `WHITE_BOTTOM`: Rank 8 at row 0, rank 1 at row 7, file `a` at col 0.
-    - `WHITE_TOP`: 180-degree rotation (rank 1 at row 0, file `h` at col 0).
-    - `WHITE_LEFT`: 90-degree clockwise rotation (rank 1 at col 0, file `a` at row 0).
-    - `WHITE_RIGHT`: 90-degree counter-clockwise rotation (rank 1 at col 7, file `h` at row 0).
+    Każda wartość wskazuje krawędź macierzy 8x8, przy której stoją początkowe
+    linie białych (linie 1 i 2):
+    - `WHITE_BOTTOM`: Linia 8 w wierszu 0, linia 1 w wierszu 7, kolumna `a` w kolumnie 0.
+    - `WHITE_TOP`: Obrót o 180 stopni (linia 1 w wierszu 0, kolumna `h` w kolumnie 0).
+    - `WHITE_LEFT`: Obrót o 90 stopni zgodnie z ruchem wskazówek zegara (linia 1 w kolumnie 0, kolumna `a` w wierszu 0).
+    - `WHITE_RIGHT`: Obrót o 90 stopni przeciwnie do ruchu wskazówek zegara (linia 1 w kolumnie 7, kolumna `h` w wierszu 0).
     """
 
     WHITE_BOTTOM = "white_bottom"
@@ -38,17 +38,18 @@ def square_to_matrix_coords(
     orientation: BoardOrientation = BoardOrientation.WHITE_BOTTOM,
 ) -> tuple[int, int]:
     """
-    Converts a `python-chess` square index (0..63) to 8x8 matrix coordinates.
+    Konwertuje indeks pola z `python-chess` (0..63) na współrzędne macierzy 8x8.
 
-    Arguments:
-        square: `python-chess` square index (`chess.A1` = 0 through `chess.H8` = 63).
-        orientation: Orientation of the chessboard in the rectified 8x8 matrix.
+    Argumenty:
+        square: Indeks pola `python-chess` (`chess.A1` = 0 do `chess.H8` = 63).
+        orientation: Orientacja szachownicy w wyprostowanej macierzy 8x8.
 
-    Returns:
-        A `(row, col)` tuple with indices in `[0, BOARD_SIZE - 1]`.
+    Zwraca:
+        Krotkę `(row, col)` z indeksami w zakresie `[0, BOARD_SIZE - 1]`.
 
-    Raises:
-        ValueError: If `square` is outside `[0, 63]` or `orientation` is unsupported.
+    Wyjątki:
+        ValueError: Jeśli `square` jest poza zakresem `[0, 63]` lub `orientation`
+            nie jest obsługiwana.
     """
     if not (0 <= square < BOARD_SIZE * BOARD_SIZE):
         raise ValueError(f"Square index out of range [0, 63]: {square}")
@@ -75,19 +76,19 @@ def matrix_coords_to_square(
     orientation: BoardOrientation = BoardOrientation.WHITE_BOTTOM,
 ) -> chess.Square:
     """
-    Converts 8x8 matrix coordinates `(row, col)` to a `python-chess` square index.
+    Konwertuje współrzędne macierzy 8x8 `(row, col)` na indeks pola w `python-chess`.
 
-    Arguments:
-        row: Row index in `[0, BOARD_SIZE - 1]`.
-        col: Column index in `[0, BOARD_SIZE - 1]`.
-        orientation: Orientation of the chessboard in the rectified 8x8 matrix.
+    Argumenty:
+        row: Indeks wiersza w zakresie `[0, BOARD_SIZE - 1]`.
+        col: Indeks kolumny w zakresie `[0, BOARD_SIZE - 1]`.
+        orientation: Orientacja szachownicy w wyprostowanej macierzy 8x8.
 
-    Returns:
-        Corresponding `python-chess` square index (`0..63`).
+    Zwraca:
+        Odpowiadający indeks pola `python-chess` (`0..63`).
 
-    Raises:
-        ValueError: If `row` or `col` is outside `[0, BOARD_SIZE - 1]` or
-            `orientation` is unsupported.
+    Wyjątki:
+        ValueError: Jeśli `row` lub `col` jest poza zakresem `[0, BOARD_SIZE - 1]`
+            albo `orientation` nie jest obsługiwana.
     """
     if not (0 <= row < BOARD_SIZE and 0 <= col < BOARD_SIZE):
         raise ValueError(
@@ -115,17 +116,17 @@ def square_name_to_matrix_coords(
     orientation: BoardOrientation = BoardOrientation.WHITE_BOTTOM,
 ) -> tuple[int, int]:
     """
-    Converts algebraic square notation (e.g. `"e2"`) to `(row, col)` matrix coordinates.
+    Konwertuje notację algebraiczną pola (np. `"e2"`) na współrzędne macierzy `(row, col)`.
 
-    Arguments:
-        square_name: Algebraic coordinate string in `"a1"`..`"h8"` (case-insensitive).
-        orientation: Orientation of the chessboard in the rectified 8x8 matrix.
+    Argumenty:
+        square_name: Współrzędna w notacji algebraicznej `"a1"`..`"h8"` (wielkość liter bez znaczenia).
+        orientation: Orientacja szachownicy w wyprostowanej macierzy 8x8.
 
-    Returns:
-        A `(row, col)` tuple with indices in `[0, BOARD_SIZE - 1]`.
+    Zwraca:
+        Krotkę `(row, col)` z indeksami w zakresie `[0, BOARD_SIZE - 1]`.
 
-    Raises:
-        ValueError: If `square_name` is not a valid algebraic square.
+    Wyjątki:
+        ValueError: Jeśli `square_name` nie jest poprawną nazwą pola szachowego.
     """
     square = chess.parse_square(square_name.lower())
     return square_to_matrix_coords(square, orientation=orientation)
@@ -137,18 +138,18 @@ def matrix_coords_to_square_name(
     orientation: BoardOrientation = BoardOrientation.WHITE_BOTTOM,
 ) -> str:
     """
-    Converts `(row, col)` matrix coordinates to algebraic square notation (e.g. `"e2"`).
+    Konwertuje współrzędne macierzy `(row, col)` na notację algebraiczną pola (np. `"e2"`).
 
-    Arguments:
-        row: Row index in `[0, BOARD_SIZE - 1]`.
-        col: Column index in `[0, BOARD_SIZE - 1]`.
-        orientation: Orientation of the chessboard in the rectified 8x8 matrix.
+    Argumenty:
+        row: Indeks wiersza w zakresie `[0, BOARD_SIZE - 1]`.
+        col: Indeks kolumny w zakresie `[0, BOARD_SIZE - 1]`.
+        orientation: Orientacja szachownicy w wyprostowanej macierzy 8x8.
 
-    Returns:
-        Algebraic square name in `"a1"`..`"h8"`.
+    Zwraca:
+        Nazwę pola w notacji algebraicznej z zakresu `"a1"`..`"h8"`.
 
-    Raises:
-        ValueError: If `row` or `col` is outside `[0, BOARD_SIZE - 1]`.
+    Wyjątki:
+        ValueError: Jeśli `row` lub `col` jest poza zakresem `[0, BOARD_SIZE - 1]`.
     """
     square = matrix_coords_to_square(row, col, orientation=orientation)
     return chess.square_name(square)
@@ -156,17 +157,17 @@ def matrix_coords_to_square_name(
 
 def piece_to_cell_state(piece: chess.Piece | None) -> CellState:
     """
-    Maps a `python-chess` piece (or `None`) to the vision pipeline's `CellState`.
+    Mapuje bierkę z `python-chess` (lub `None`) na stan pola `CellState` z potoku wizyjnego.
 
-    Piece types (pawn, knight, rook, etc.) are intentionally collapsed into
-    color-only occupancy states (`WHITE`, `BLACK`, or `EMPTY`).
+    Typy bierek (pion, skoczek, wieża itd.) są celowo sprowadzane wyłącznie
+    do stanu zajętości i koloru (`WHITE`, `BLACK` lub `EMPTY`).
 
-    Arguments:
-        piece: `chess.Piece` occupying a square, or `None` if the square is empty.
+    Argumenty:
+        piece: Obiekt `chess.Piece` zajmujący pole albo `None`, jeśli pole jest puste.
 
-    Returns:
-        `CellState.EMPTY` when `piece` is `None`, `CellState.WHITE` for white
-        pieces, or `CellState.BLACK` for black pieces.
+    Zwraca:
+        `CellState.EMPTY` gdy `piece` to `None`, `CellState.WHITE` dla białych
+        bierek lub `CellState.BLACK` dla czarnych bierek.
     """
     if piece is None:
         return CellState.EMPTY
@@ -178,15 +179,15 @@ def board_to_cell_matrix(
     orientation: BoardOrientation = BoardOrientation.WHITE_BOTTOM,
 ) -> np.ndarray:
     """
-    Translates a `python-chess` `Board` into an 8x8 `CellState` matrix.
+    Tłumaczy obiekt `chess.Board` z `python-chess` na macierz 8x8 wartości `CellState`.
 
-    Arguments:
-        board: Current `chess.Board` game state.
-        orientation: Orientation of the chessboard in the rectified 8x8 matrix.
+    Argumenty:
+        board: Bieżący stan partii w `chess.Board`.
+        orientation: Orientacja szachownicy w wyprostowanej macierzy 8x8.
 
-    Returns:
-        A `(BOARD_SIZE, BOARD_SIZE)` `np.ndarray` (`dtype=object`) of `CellState`
-        values matching the vision pipeline contract.
+    Zwraca:
+        Tablicę `np.ndarray` o kształcie `(BOARD_SIZE, BOARD_SIZE)` (`dtype=object`)
+        z wartościami `CellState`, zgodną z kontraktem potoku wizyjnego.
     """
     matrix = np.full((BOARD_SIZE, BOARD_SIZE), CellState.EMPTY, dtype=object)
 
@@ -211,22 +212,23 @@ def simulate_move_to_cell_matrix(
     validate_legal: bool = True,
 ) -> np.ndarray:
     """
-    Computes the 8x8 `CellState` matrix that would result from playing `move`
-    on `board`, without mutating `board`.
+    Wyznacza macierz 8x8 wartości `CellState` po wykonaniu ruchu `move`
+    na planszy `board`, bez modyfikowania przekazanego obiektu `board`.
 
-    Arguments:
-        board: Current `chess.Board` game state (left unchanged).
-        move: Candidate `chess.Move` to simulate.
-        orientation: Orientation of the chessboard in the rectified 8x8 matrix.
-        validate_legal: If `True`, raises `ValueError` when `move` is not legal
-            in `board`.
+    Argumenty:
+        board: Bieżący stan partii w `chess.Board` (pozostaje niezmieniony).
+        move: Kandydat ruchu `chess.Move` do zasymulowania.
+        orientation: Orientacja szachownicy w wyprostowanej macierzy 8x8.
+        validate_legal: Jeśli `True`, zgłasza `ValueError`, gdy `move` nie jest
+            legalny w pozycji `board`.
 
-    Returns:
-        A `(BOARD_SIZE, BOARD_SIZE)` `np.ndarray` (`dtype=object`) of `CellState`
-        values representing the board after `move`.
+    Zwraca:
+        Tablicę `np.ndarray` o kształcie `(BOARD_SIZE, BOARD_SIZE)` (`dtype=object`)
+        z wartościami `CellState` reprezentującą planszę po ruchu `move`.
 
-    Raises:
-        ValueError: If `validate_legal` is `True` and `move` is illegal in `board`.
+    Wyjątki:
+        ValueError: Jeśli `validate_legal` ma wartość `True`, a ruch `move` jest
+            nielegalny w pozycji `board`.
     """
     if validate_legal and not board.is_legal(move):
         raise ValueError(f"Move {move.uci()} is not legal in position {board.fen()}")
