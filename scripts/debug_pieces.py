@@ -15,7 +15,7 @@ from chess_tracker.pieces.board_state import (
 from chess_tracker.pieces.const import BOARD_SIZE, CellState, CellColor
 from chess_tracker.pieces.classifier import (
     calibrate_color_threshold,
-    classify_whole_board,
+    classify_piece_colors,
     compute_piece_brightness,
 )
 from chess_tracker.pieces.occupancy import (
@@ -182,7 +182,7 @@ def main() -> None:
         vertical_shift_ratio=VERTICAL_SHIFT_RATIO,
         center_ratio=CENTER_RATIO,
     )
-    color_map = classify_whole_board(board_crop, thresholds)
+    color_map = classify_piece_colors(board_crop, thresholds)
     pred = build_board_state(occ_map, color_map)
 
     counts = {state.name: int(np.sum(pred == state)) for state in CellState}
