@@ -69,8 +69,8 @@ def board_state_overlay(warped_board: np.ndarray, board_state: np.ndarray) -> np
             (wartości zgodne z ``CellState``, np. ``EMPTY``,``WHITE`` oraz pozostałe).
 
     Returns:
-        Nowa tablica NumPy będąca kopią ``warped_board`` z wycentrowanymi napisami ``"W"`` (kolor zielony w BGR: ``(0, 255, 0)``) dla ``CellState.WHITE``
-        oraz ``"B"`` (kolor pomarańczowo-żółty w BGR: ``(0, 200, 255)``) dla
+        Nowa tablica NumPy będąca kopią ``warped_board`` z wycentrowanymi napisami ``"W"`` (kolor turkusowy w BGR: ``(255, 255, 0)``) dla ``CellState.WHITE``
+        oraz ``"B"`` (kolor żółty w BGR: ``(0, 255, 255)``) dla
         pozostałych niepustych pól.
 
     """
