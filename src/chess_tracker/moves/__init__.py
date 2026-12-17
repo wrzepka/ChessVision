@@ -1,7 +1,17 @@
 """
-Move inference, matching, and state recovery package.
+Pakiet wnioskowania o ruchach, dopasowywania zmian pól i odzyskiwania stanu planszy.
 """
 
+from chess_tracker.moves.diff import (
+    BoardDiff,
+    ChangeKind,
+    SquareChange,
+    classify_square_change,
+    compute_board_diff,
+    compute_visual_cell_diff,
+    count_mismatches,
+    find_mismatch_coords,
+)
 from chess_tracker.moves.translator import (
     BoardOrientation,
     board_to_cell_matrix,
@@ -14,8 +24,16 @@ from chess_tracker.moves.translator import (
 )
 
 __all__ = [
+    "BoardDiff",
     "BoardOrientation",
+    "ChangeKind",
+    "SquareChange",
     "board_to_cell_matrix",
+    "classify_square_change",
+    "compute_board_diff",
+    "compute_visual_cell_diff",
+    "count_mismatches",
+    "find_mismatch_coords",
     "matrix_coords_to_square",
     "matrix_coords_to_square_name",
     "piece_to_cell_state",
